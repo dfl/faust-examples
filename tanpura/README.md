@@ -1,3 +1,6 @@
+
+
+
 # Tanpura
 
 A plucked string with a jawari (the curved bridge that makes a tanpura buzz), for [Faust](https://faust.grame.fr),
@@ -5,8 +8,11 @@ and a four-string tanpura made of it.
 
     faust2caqt tanpura.dsp      # or paste both files into the Faust IDE
 
-[Listen](tanpura.mp3). Press Play. *Jawari* at 0 is a plain string. The library functions have more to set: beating, decay,
-the curve of the bridge, the body and its width, how loose the player's timing is.
+https://github.com/user-attachments/assets/91fba629-6184-451b-ae98-aa392a15b90c
+
+The same recording as an [mp3](tanpura.mp3).
+
+In the Faust IDE or the built app, press *Play* to start. *Jawari* at 0 is a plain string. For more, edit the arguments of `tp.tanpura` in `tanpura.dsp`: beating, decay, the curve of the bridge, the body and its width, and how uneven the player's timing is.
 
 | Function | |
 |---|---|
