@@ -28,6 +28,17 @@ no = library("noises.lib");
 ro = library("routes.lib");
 si = library("signals.lib");
 
+//-------------------------------`(tp.)rising`---------------------------------------------
+// 1 for one sample when the input goes above 0, else 0.
+//
+// #### Usage
+//
+// ```
+// _ : rising : _
+// ```
+//-----------------------------------------------------------------------------------------
+rising(x) = (x > 0) & (x' <= 0);
+
 //-------------------------------`(tp.)jawariProfile`--------------------------------------
 // Height of the bridge below the string at rest: a parabola whose top just touches the
 // string at the cotton thread. 0 at the top, negative elsewhere.
@@ -118,7 +129,7 @@ with {
            : *(-1) : *(1 - (1 - keep)*finger) : +(pluck);
     rest = max(2, period - 2*M - lossDelay - STAGES*allpassDelay);
 
-    loss = *(g*(1 - damp)) : fi.pole(damp);
+    loss = si.smooth(damp) : *(g);
     g = pow(0.001, 1/(freq*t60));
     // The pole that takes away the rest at 5 kHz, whatever the pitch and the sample rate
     damp = (1 - q)/(c + sqrt(max(0, c*c - (1 - q)*(1 - q))));
@@ -140,8 +151,8 @@ with {
     // the new one: the triangle of a plucked string, first the half that runs to the
     // bridge, then the half that comes back from the nut, upside down. Each begins and
     // ends at 0, so there is no click.
-    start = (trig > 0) & (trig' <= 0);
-    held = ba.sAndH(start, gain);
+    start = rising(trig);
+    held = gain : ba.sAndH(start);
     last = slow + 2;
     clock = (_ <: select2(start, min(last, _ + 1/period), 0)) ~ _ : max(_, last*(1 - plucked));
     plucked = max(start) ~ _;
@@ -183,7 +194,7 @@ with {
         sign = 1 - 2*(int(i*0.618*2)%2);
         level = (1 + 0.5*sin(3.7*i*i + 0.5*i))
               * (0.05 + 0.27*hump(110,0.5) + 1.1*hump(680,0.33) + 0.95*hump(1850,0.42) + 0.9*hump(4600,0.5) + 0.8*hump(8500,0.5));
-        hump(center,width) = exp(0 - pow(log(f/center)/log(2)/width, 2));
+        hump(center,octaves) = exp(0 - pow(log(f/center)/log(2)/octaves, 2));
     };
 };
 
@@ -205,7 +216,7 @@ with {
 //-----------------------------------------------------------------------------------------
 cycle(N,bpm,loose,play) = par(i, N, tick*(beat == i))
 with {
-    begin = (play > 0) & (play' <= 0);
+    begin = rising(play);
     // Where we are in the beat, and how uneven this one is (-1 to 1)
     phase = (advance ~ si.bus(2)) : _, !;
     advance(at, uneven) = select2(begin, next - over, 0), select2(over, uneven, no.noise)
