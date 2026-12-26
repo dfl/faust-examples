@@ -10,7 +10,7 @@ and a four-string tanpura made of it.
 
 https://github.com/user-attachments/assets/91fba629-6184-451b-ae98-aa392a15b90c
 
-The same recording as an [mp3](tanpura.mp3).
+*The player starts muted: click the speaker icon to hear it.* Also as an [mp3](tanpura.mp3).
 
 In the Faust IDE or the built app, press *Play* to start. *Jawari* at 0 is a plain string. For more, edit the arguments of `tp.tanpura` in `tanpura.dsp`: beating, decay, the curve of the bridge, the body and its width, and how uneven the player's timing is.
 
