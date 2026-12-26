@@ -1,0 +1,250 @@
+//################################ tanpura.lib ###########################################
+// A plucked string that buzzes on a curved bridge (jawari), and a four-string tanpura
+// made of it. Suggested prefix: `tp`.
+//
+// How it works: a digital waveguide of displacement waves. The few points of the string
+// nearest the bridge are separate junctions with a curved surface below them. When the
+// string would pass through the surface, it is put back on it, and half of the
+// correction leaves in each direction. That contact moves energy from the low partials
+// to the high ones for as long as the string rings, which is the sound of the jawari.
+//
+// #### References
+//
+// * J. O. Smith, "Physical Audio Signal Processing" (waveguides, loop filters, plucks)
+// * A. Krishnaswamy, J. O. Smith, "Methods for simulating string collisions with rigid
+//   spatial obstacles", WASPAA 2003
+// * M. van Walstijn, J. Bridges, S. Mehes, "A real-time synthesis oriented tanpura
+//   model", DAFx-16
+//########################################################################################
+declare name "Tanpura Library";
+declare version "0.1.0";
+declare license "MIT";
+
+ba = library("basics.lib");
+de = library("delays.lib");
+fi = library("filters.lib");
+ma = library("maths.lib");
+no = library("noises.lib");
+ro = library("routes.lib");
+si = library("signals.lib");
+
+//-------------------------------`(tp.)jawariProfile`--------------------------------------
+// Height of the bridge below the string at rest: a parabola whose top just touches the
+// string at the cotton thread. 0 at the top, negative elsewhere.
+//
+// #### Usage
+//
+// ```
+// jawariProfile(curve,thread,x) : _
+// ```
+//
+// Where:
+//
+// * `curve`: curvature. Small is a flat bridge and much buzz, large is a sharp edge
+// * `thread`: place of the thread, as a fraction of the string (about 0 to 0.02)
+// * `x`: distance from the bridge, as a fraction of the string
+//-----------------------------------------------------------------------------------------
+jawariProfile(curve,thread,x) = 0 - curve*(x - thread)*(x - thread);
+
+//-------------------------------`(tp.)contact`--------------------------------------------
+// One point of the string above a hard surface: two waves in, two waves out.
+//
+// #### Usage
+//
+// ```
+// _,_ : contact(amount,height) : _,_
+// ```
+//
+// Where:
+//
+// * `amount`: 0 is no contact, 1 is a hard surface
+// * `height`: height of the surface here, at or below 0
+//-----------------------------------------------------------------------------------------
+contact(amount,height,r,l) = r + push, l + push
+with {
+    push = 0.5*amount*max(0, height - (r + l));
+};
+
+//-------------------------------`(tp.)jawariString`---------------------------------------
+// A plucked string on a jawari. The output is the force on the bridge.
+//
+// #### Usage
+//
+// ```
+// jawariString(M,freq,t60,t60hi,stiff,jawari,curve,thread,place,soft,slow,grab,gain,trig) : _
+// ```
+//
+// Where:
+//
+// * `M`: number of points that can touch the bridge (constant). They should reach past the
+//   thread: M > thread*SR/freq. 32 does down to 65 Hz at 96 kHz
+// * `freq`: pitch in Hz, from 25 to about SR/(2*M + 20)
+// * `t60`: decay time of the lowest partials without contact, in seconds
+// * `t60hi`: the same at 5 kHz, shorter than `t60`
+// * `stiff`: stiffness (dispersion), 0 to 0.9. The same at every sample rate
+// * `jawari`: amount of contact, 0 to 1
+// * `curve`, `thread`: see `jawariProfile`
+// * `place`: where it is plucked, 0 (bridge) to 1 (nut)
+// * `soft`: softness of the finger, as a cutoff in Hz
+// * `slow`: how many periods the stroke takes, from 1. More is a gentler start
+// * `grab`: how much of the old vibration the finger stops, 0 to 1
+// * `gain`: strength of the pluck. It changes the timbre too, as contact is not linear
+// * `trig`: plucks when it rises above 0
+//-----------------------------------------------------------------------------------------
+jawariString(M,freq,t60,t60hi,stiff,jawari,curve,thread,place,soft,slow,grab,gain,trig) =
+    (step : par(m, M, touch(m))) ~ (ro.interleave(2,M)) : force
+with {
+    MAXDELAY = 8192;                 // 25 Hz at 192 kHz
+    STAGES = 4;                      // allpasses for the stiffness
+    period = ma.SR/freq;
+    w = 2*ma.PI*freq/ma.SR;
+
+    // State: r(1)..r(M) towards the nut, then l(1)..l(M) towards the bridge.
+    // Each wave moves on by one point, the bridge turns l(1) round, and r(M) travels
+    // along the rest of the string and comes back as l(M).
+    step = route(2*M, 2*M,
+                 par(i, M-1, (i+1, i+2)), (M, 2*M),
+                 (M+1, 1), par(i, M-1, (M+i+2, M+i+1)))
+         : (*(-1), si.bus(2*M-2), string)
+         : ro.interleave(M,2);
+    touch(m) = contact(jawari, jawariProfile(curve, top, (m + 0.5)*2/period));
+    // The thread sits on a point, and not on the first: beside the fixed end the string
+    // hardly moves, and nothing would buzz
+    top = (max(1, floor(thread*period/2)) + 0.5)*2/period;
+    force = _, _, si.block(2*M-2) : + : *(0.25*period);   // the slope at the fixed end
+
+    // The rest of the string, there and back
+    string = de.fdelay4(MAXDELAY, rest) : loss : seq(i, STAGES, allpass)
+           : *(-1) : *(1 - (1 - keep)*finger) : +(pluck);
+    rest = max(2, period - 2*M - lossDelay - STAGES*allpassDelay);
+
+    loss = *(g*(1 - damp)) : fi.pole(damp);
+    g = pow(0.001, 1/(freq*t60));
+    // The pole that takes away the rest at 5 kHz, whatever the pitch and the sample rate
+    damp = (1 - q)/(c + sqrt(max(0, c*c - (1 - q)*(1 - q))));
+    q = pow(0.001, 2*max(0.0001, 1/t60hi - 1/t60)/freq);
+    c = 1 - q*cos(2*ma.PI*5000/ma.SR);
+    lossDelay = atan2(damp*sin(w), 1 - damp*cos(w))/w;
+
+    // An allpass delays low partials by `lag` samples, and high ones by (lag^3 - lag)*w^2/12
+    // less. For the same stiffness in seconds, that has to grow as SR^3: solved by Newton.
+    a = (1 - lag)/(1 + lag);
+    lag48 = (1 + stiff)/(1 - stiff);
+    bend = (lag48*lag48*lag48 - lag48)*pow(ma.SR/48000, 3);
+    lag = max(1, lag48*ma.SR/48000) : seq(i, 6, newton) : max(1);
+    newton(t) = t - (t*t*t - t - bend)/(3*t*t - 1);
+    allpass = fi.tf1(a, 1, a);
+    allpassDelay = 1 - 2*atan2(a*sin(w), 1 + a*cos(w))/w;
+
+    // The finger takes a little of the old vibration in each period, and adds as much of
+    // the new one: the triangle of a plucked string, first the half that runs to the
+    // bridge, then the half that comes back from the nut, upside down. Each begins and
+    // ends at 0, so there is no click.
+    start = (trig > 0) & (trig' <= 0);
+    held = ba.sAndH(start, gain);
+    last = slow + 2;
+    clock = (_ <: select2(start, min(last, _ + 1/period), 0)) ~ _ : max(_, last*(1 - plucked));
+    plucked = max(start) ~ _;
+    keep = pow(max(0.01, 1 - grab), 1/slow);
+    finger = max(0, min(1, min(clock, last - clock)));
+    share = (1 - keep)/(1 - pow(keep, slow));
+    pluck = 0.5*held*share*wave(2*ma.frac(clock))*((clock >= 1) & (clock < slow + 1)) : fi.lowpass(2, soft);
+    wave(x) = ba.if(x < 1, triangle(x), 0 - triangle(2 - x));
+    triangle(x) = min(x/place, (1 - x)/(1 - place));
+};
+
+//-------------------------------`(tp.)body`-----------------------------------------------
+// A made-up body: 60 resonances from 90 Hz to 11 kHz that ring for some tens of
+// milliseconds. Their places are regular steps, shifted by a sine so that they do not form
+// a scale; their levels follow two broad humps, like the formants of a voice. All of it is
+// invented, and not a measured instrument.
+//
+// #### Usage
+//
+// ```
+// _ : body(amount) : _
+// ```
+//
+// Where:
+//
+// * `amount`: 0 is the string alone, 1 the body
+//-----------------------------------------------------------------------------------------
+body(amount) = _ <: *(1 - amount), (wood : *(amount)) :> _
+with {
+    N = 60;
+    wood = _ <: par(i, N, mode(i)) :> *(0.14);
+    mode(i) = fi.resonbp(f, q, level*sign)
+    with {
+        f = 90*pow(11000/90, (i + 0.42*sin(2.4*i*i + 1))/(N - 1));
+        q = min(24, 4 + f/35);
+        sign = 1 - 2*(int(i*0.618*2)%2);
+        level = (1 + 0.5*sin(3.7*i*i + 0.5*i))
+              * (0.05 + 0.27*hump(110,0.5) + 1.1*hump(680,0.33) + 0.95*hump(1850,0.42) + 0.9*hump(4600,0.5) + 0.8*hump(8500,0.5));
+        hump(center,width) = exp(0 - pow(log(f/center)/log(2)/width, 2));
+    };
+};
+
+//-------------------------------`(tp.)cycle`----------------------------------------------
+// The player: N triggers in turn, one per beat, the first at once.
+//
+// #### Usage
+//
+// ```
+// cycle(N,bpm,loose,play) : si.bus(N)
+// ```
+//
+// Where:
+//
+// * `N`: number of strings (constant)
+// * `bpm`: strokes per minute
+// * `loose`: how uneven the beats are, 0 to about 0.1 of a beat
+// * `play`: 1 plays, 0 stops
+//-----------------------------------------------------------------------------------------
+cycle(N,bpm,loose,play) = par(i, N, tick*(beat == i))
+with {
+    begin = (play > 0) & (play' <= 0);
+    // Where we are in the beat, and how uneven this one is (-1 to 1)
+    phase = (advance ~ si.bus(2)) : _, !;
+    advance(at, uneven) = select2(begin, next - over, 0), select2(over, uneven, no.noise)
+    with {
+        next = at + bpm/(60*ma.SR)/(1 + loose*uneven);
+        over = next >= 1;
+    };
+    tick = (play > 0) & (begin | (phase < phase'));
+    beat = (_ <: select2(begin, (_ + tick)%N, 0)) ~ _;
+};
+
+//-------------------------------`(tp.)tanpura`--------------------------------------------
+// Four strings: the first (pa, ma or ni), two sa, low sa.
+//
+// #### Usage
+//
+// ```
+// tanpura(sa,first,beating,t60,jawari,curve,wood,bpm,loose,play) : _
+// ```
+//
+// Where:
+//
+// * `sa`: pitch of the two middle strings in Hz
+// * `first`: pitch of the first string as a ratio to sa, such as 3/4 for low pa
+// * `beating`: cents between the two sa strings
+// * `t60`: decay in seconds
+// * `jawari`, `curve`: see `jawariString`
+// * `wood`: see `body`
+// * `bpm`, `loose`, `play`: see `cycle`
+//-----------------------------------------------------------------------------------------
+tanpura(sa,first,beating,t60,jawari,curve,wood,bpm,loose,play) =
+    cycle(4,bpm,loose,play) : par(i, 4, voice(ba.take(i+1, ratios), ba.take(i+1, curves)))
+    :> *(0.7) : body(wood)
+with {
+    ratios = (first, ba.cent2ratio(0 - beating/2), ba.cent2ratio(beating/2), 0.5);
+    curves = (curve, curve, curve, 2*curve);     // sharper under low sa, or it fizzes
+    // A round finger near the middle: mostly the lowest partials. The bridge makes the rest.
+    // Stiffer when lower, which spreads the buzz in time and keeps it from fizzing.
+    voice(ratio,bend) = jawariString(32, f, t60, min(8, 0.9*t60), stiff, jawari, bend, 0.008,
+                                     0.45, 4*f, 16, 0.8, 1)
+    with {
+        f = sa*ratio;
+        stiff = min(0.55, 0.36*sqrt(130.81/f));
+    };
+};
