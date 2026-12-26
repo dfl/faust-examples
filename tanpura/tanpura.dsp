@@ -12,5 +12,5 @@ tempo  = hslider("[3]Tempo [unit:bpm]", 55, 20, 120, 1);
 jawari = hslider("[4]Jawari", 1, 0, 1, 0.01) : si.smoo;
 volume = hslider("[5]Volume [unit:dB]", -6, -40, 6, 0.1) : ba.db2linear : si.smoo;
 
-// More to change in the library: beating, decay, bridge curve, body, looseness
-process = tp.tanpura(sa, first, 2, 20, jawari, 300, 1, tempo, 0.04, play)*volume <: _, _;
+// More to change in the library: beating, decay, bridge curve, body, width, looseness
+process = tp.tanpura(sa, first, 2, 20, jawari, 300, 1, 0.35, tempo, 0.04, play) : par(i, 2, *(volume));

@@ -22,7 +22,7 @@ def render(what, seconds, rate, **values):
                    check=True, capture_output=True)
     x = np.fromfile(out, "f4").astype(float)
     os.remove(out)
-    return x.reshape(-1, 2 if what == "tanpura" else 1).squeeze()
+    return x.reshape(-1, {"tanpura": 2, "body": 4}.get(what, 1)).squeeze()
 
 def partial(x, rate, f, t, length=0.5):
     """Level in dB and exact frequency of the partial near f at time t"""
@@ -83,6 +83,11 @@ for sa in (43, 48, 60) if part == "tone" else []:
         check(off < limit, f"sa {sa}: bands at {rate} Hz within {off:.1f} dB of 48000 Hz")
 
 if part == "strong":
+    both, mono, left, right = render("body", 1, 48000).T
+    off = 10 * np.log10(((both - mono) ** 2).sum() / (mono ** 2).sum() + 1e-20)
+    check(off < -80, f"the two sides add up to mono: {off:.0f} dB off")
+    width = 10 * np.log10(((left - right) ** 2).sum() / ((left + right) ** 2).sum())
+    check(-16 < width < -6, f"width of the body: {width:.1f} dB")
     x = render("tanpura", 20, 48000, Play=1, Sa=48)[4 * 48000:, 0]
     level = 20 * np.log10([x[i:i + 1920].std() for i in range(0, len(x) - 1920, 960)])
     jump = (level[2:] - level[:-2]).max()

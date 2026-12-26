@@ -6,15 +6,15 @@ and a four-string tanpura made of it.
     faust2caqt tanpura.dsp      # or paste both files into the Faust IDE
 
 [Listen](tanpura.mp3). Press Play. *Jawari* at 0 is a plain string. The library functions have more to set: beating, decay,
-the curve of the bridge, the body, how loose the player's timing is.
+the curve of the bridge, the body and its width, how loose the player's timing is.
 
 | Function | |
 |---|---|
 | `jawariString` | the string: waveguide, contact, stiffness, loss, pluck |
 | `contact`, `jawariProfile` | the parts of the bridge, to use in your own strings |
-| `body` | 60 invented resonances in place of a gourd |
+| `body` | 60 invented resonances in place of a gourd, spread from left to right |
 | `cycle` | plucks N strings in turn |
-| `tanpura` | all of it, in mono |
+| `tanpura` | all of it, in stereo |
 
 ## How it works
 
@@ -24,7 +24,7 @@ the high partials while the string rings, and the bright region slides down as i
 where the cotton thread sits. Lengths are fractions of the string, and decay times are in seconds.
 
 It was tuned at 48 kHz. At 44.1 kHz the balance of the bands is within 1 dB of that. At 96 kHz the bridge has twice as
-many points, and the bands above 2.4 kHz differ by up to 7 dB.
+many points, and the bands above 2.4 kHz differ by up to about 7 dB.
 
 The numbers were set by hand, by ear and from spectrograms. Neither the string nor the body is a measured instrument.
 
