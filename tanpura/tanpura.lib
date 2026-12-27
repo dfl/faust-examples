@@ -96,7 +96,7 @@ with {
 // * `t60`: decay time of the lowest partials without contact, in seconds
 // * `t60hi`: the same at 5 kHz, shorter than `t60`
 // * `stiff`: stiffness (dispersion), 0 to 0.9. The same at every sample rate
-// * `jawari`: amount of contact, 0 to 1
+// * `jawari`: amount of contact, 0 to 1. The same at every sample rate
 // * `curve`, `thread`: see `jawariProfile`
 // * `place`: where it is plucked, 0 (bridge) to 1 (nut)
 // * `soft`: softness of the finger, as a cutoff in Hz
@@ -124,7 +124,10 @@ with {
                  (M+1, 1), par(i, M-1, (M+i+2, M+i+1)))
          : (y - _, si.bus(2*M-2), string)
          : ro.interleave(M,2);
-    touch(m) = contact(jawari, y + jawariProfile(curve, top, (m + 0.5)*2/period));
+    touch(m) = contact(hard, y + jawariProfile(curve, top, (m + 0.5)*2/period));
+    // Below 1, each sample puts the string only part of the way back. At a higher rate
+    // that happens more often, so take less each time: the same in each second
+    hard = 1 - pow(1 - jawari, 48000/ma.SR);
     // The thread sits on a point, and not on the first: beside the fixed end the string
     // hardly moves, and nothing would buzz
     top = (max(1, floor(thread*period/2)) + 0.5)*2/period;
@@ -289,7 +292,7 @@ with {
     curves = (curve, curve, curve, 2*curve);     // sharper under low sa, or it fizzes
     // A round finger near the middle: mostly the lowest partials. The bridge makes the rest.
     // Stiffer when lower, which spreads the buzz in time and keeps it from fizzing.
-    voice(ratio,bend) = jawariStringOn(32, f, t60, min(8, 0.9*t60), stiff, jawari, bend, 0.008,
+    voice(ratio,bend) = jawariStringOn(32, f, t60, min(8, 0.9*t60), stiff, jawari, bend, 0.02,
                                      0.45, 4*f, 16, 0.8, 1)
     with {
         f = sa*ratio;

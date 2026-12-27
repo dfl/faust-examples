@@ -81,7 +81,7 @@ def bands(rate, sa):
 
 for sa in (43, 48, 60) if part == "tone" else []:
     reference = bands(48000, sa)
-    for rate, limit in ((44100, 2), (96000, 8)):
+    for rate, limit in ((44100, 2), (96000, 3)):
         off = np.abs(bands(rate, sa) - reference).max()
         check(off < limit, f"sa {sa}: bands at {rate} Hz within {off:.1f} dB of 48000 Hz")
 
