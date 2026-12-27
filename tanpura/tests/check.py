@@ -35,6 +35,13 @@ def partial(x, rate, f, t, length=0.5):
     a, b, c = np.log(X[i - 1:i + 2] + 1e-30)
     return 20 * np.log10(X[i] + 1e-30), (i + 0.5 * (a - c) / (a - 2 * b + c)) * rate / n
 
+def band(x, rate, t, lo, hi, length=0.2):
+    """Level of lo to hi Hz in dB"""
+    s = x[int(t * rate):int((t + length) * rate)]
+    P = np.abs(np.fft.rfft(s * np.hanning(len(s)))) ** 2
+    F = np.fft.rfftfreq(len(s), 1 / rate)
+    return 10 * np.log10(P[(F >= lo) & (F < hi)].sum() + 1e-30)
+
 def high(x, rate, t):
     """Energy above 3 kHz against all, in dB"""
     s = x[int(t * rate):int((t + 0.2) * rate)]
@@ -58,18 +65,27 @@ for rate in rates if part == "string" else []:
         # least at a high pitch and a low rate, where the bridge is only a few points
         check(gain > 4, f"{rate} Hz, {f} Hz: {gain:.0f} dB more above 3 kHz with jawari")
 
-for curve in (1, 20, 5000) if part == "strong" else []:
+for rate in rates if part == "string" else []:
+    for f in (98.0, 130.81):
+        x = render("string", 4, rate, freq=f, stiff=stiff(f), soft=1.2 * f, trig=1)
+        early = band(x, rate, 0.3, 2000, 5000)
+        late = max(band(x, rate, t, 2000, 5000) for t in (1, 2, 3))
+        check(late - early > 10, f"{rate} Hz, {f} Hz: the buzz grows after the stroke, {late - early:.1f} dB in 2-5 kHz")
+
+for thread in (0.0005, 0.00175, 0.005) if part == "strong" else []:
     for gain in (0.1, 2):
-        x = render("string", 20, 48000, freq=65.41, curve=curve, gain=gain, t60=60, trig=1)
+        x = render("string", 20, 48000, freq=65.41, thread=thread, gain=gain, t60=60, trig=1)
         early, late = np.abs(x[:96000]).max(), np.abs(x[-96000:]).max()
-        check(np.isfinite(x).all() and late < early, f"curve {curve}, gain {gain}: {early:.2f} at first, {late:.4f} at 20 s")
+        check(np.isfinite(x).all() and late < early, f"thread {thread}, gain {gain}: {early:.2f} at first, {late:.4f} at 20 s")
 
 for rate in rates if part == "drone" else []:
     for sa in (43, 49, 60):
         for jawari in (0, 0.5, 1):
             x = render("tanpura", 15, rate, Play=1, Sa=sa, Jawari=jawari)
             peak = 20 * np.log10(np.abs(x).max())
-            check(np.isfinite(x).all() and -20 < peak < 0 and abs(x.mean()) < 1e-3, f"{rate} Hz, sa {sa}, jawari {jawari}: drone peak {peak:.1f} dB")
+            # a plain string with a soft pluck is almost only the fundamental, and quiet
+            floor = -32 if jawari == 0 else -20
+            check(np.isfinite(x).all() and floor < peak < 0 and abs(x.mean()) < 1e-3, f"{rate} Hz, sa {sa}, jawari {jawari}: drone peak {peak:.1f} dB")
         x = render("tanpura", 15, rate, Play=1, Sa=sa, Bridge=1)
         peak = 20 * np.log10(np.abs(x).max())
         check(np.isfinite(x).all() and -20 < peak < 0 and abs(x.mean()) < 1e-3, f"{rate} Hz, sa {sa}, bridge 1: drone peak {peak:.1f} dB")
@@ -81,7 +97,7 @@ def bands(rate, sa):
 
 for sa in (43, 48, 60) if part == "tone" else []:
     reference = bands(48000, sa)
-    for rate, limit in ((44100, 2), (96000, 3)):
+    for rate, limit in ((44100, 2), (96000, 2)):
         off = np.abs(bands(rate, sa) - reference).max()
         check(off < limit, f"sa {sa}: bands at {rate} Hz within {off:.1f} dB of 48000 Hz")
 
