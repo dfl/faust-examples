@@ -8,7 +8,7 @@ and a four-string tanpura made of it.
 
     faust2caqt tanpura.dsp      # or paste both files into the Faust IDE
 
-https://github.com/user-attachments/assets/91fba629-6184-451b-ae98-aa392a15b90c
+https://github.com/user-attachments/assets/dbe8a93b-2c41-475e-a8a8-1d0adf854095
 
 *The player starts muted: click the speaker icon to hear it.* Also as an [mp3](tanpura.mp3).
 
