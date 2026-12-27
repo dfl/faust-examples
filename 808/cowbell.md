@@ -164,3 +164,7 @@ Beyond the paper, where the model needs it:
 Werner, K.J., Abel, J.S., & Smith, J.O. (2014). "More Cowbell: A Physically-Informed, Circuit-Bendable, Digital Model of the TR-808 Cowbell." AES 137th Convention, Los Angeles.
 
 Companion page: https://ccrma.stanford.edu/~kwerner/papers/AES14.html
+
+## License
+
+[AGPL-3.0-or-later](../LICENSE). Versions published before 2026-12-27 were under the MIT license.

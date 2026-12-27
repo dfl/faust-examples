@@ -73,4 +73,4 @@ ramp_rate = (ratio - 1) / grain_size
 
 ## License
 
-See parent project license.
+[AGPL-3.0-or-later](../LICENSE). Versions published before 2026-12-27 were under the MIT license.

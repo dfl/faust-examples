@@ -57,3 +57,7 @@ faust2vst rpm.dsp         # VST plugin
 - [Tomisawa Patent (US 4,249,447)](https://patents.google.com/patent/US4249447)
 - [Variations of FM](https://ristoid.net/modular/fm_variants.html) - bifurcation diagrams
 - [US 6,410,838](https://patents.google.com/patent/US6410838) - squared feedback for square waves
+
+## License
+
+[AGPL-3.0-or-later](../LICENSE). Versions published before 2026-12-27 were under the MIT license.

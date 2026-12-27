@@ -13,6 +13,8 @@
 
 declare name "TwinOsc";
 declare author "David Lowenfels";
+declare copyright "(c) 2026 David Löwenfels";
+declare license "AGPL-3.0-or-later";
 declare version "1.0";
 declare reference "https://www.researchgate.net/publication/325654284";
 

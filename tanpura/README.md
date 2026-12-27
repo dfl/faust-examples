@@ -39,3 +39,7 @@ The numbers were set by hand, by ear and from spectrograms. Neither the string n
     make -j4 check  # needs faust, a C++ compiler, Python with numpy
 
 References are in `tanpura.lib`.
+
+## License
+
+[AGPL-3.0-or-later](../LICENSE). Versions published before 2026-12-27 were under the MIT license.

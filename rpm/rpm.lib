@@ -21,7 +21,8 @@
 
 declare name "RPM Library";
 declare author "David Lowenfels";
-declare license "MIT";
+declare copyright "(c) 2026 David Löwenfels";
+declare license "AGPL-3.0-or-later";
 declare version "1.0";
 
 import("stdfaust.lib");

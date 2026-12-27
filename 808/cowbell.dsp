@@ -1,3 +1,7 @@
+declare name "808 Cowbell";
+declare copyright "(c) 2026 David Löwenfels";
+declare license "AGPL-3.0-or-later";
+
 import("stdfaust.lib");
 
 ////////////////////////////////////////////////////////////

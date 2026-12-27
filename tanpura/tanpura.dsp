@@ -1,6 +1,7 @@
 declare name "Tanpura";
 declare description "Four-string tanpura drone with a jawari bridge";
-declare license "MIT";
+declare copyright "(c) 2026 David Löwenfels";
+declare license "AGPL-3.0-or-later";
 
 import("stdfaust.lib");
 tp = library("tanpura.lib");

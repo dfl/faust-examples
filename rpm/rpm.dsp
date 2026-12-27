@@ -6,6 +6,8 @@
 
 declare name "RPM Oscillator";
 declare author "David Lowenfels";
+declare copyright "(c) 2026 David Löwenfels";
+declare license "AGPL-3.0-or-later";
 declare version "1.0";
 declare reference "https://patents.google.com/patent/US4249447";
 
