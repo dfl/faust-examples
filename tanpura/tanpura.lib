@@ -78,11 +78,14 @@ with {
 
 //-------------------------------`(tp.)jawariString`---------------------------------------
 // A plucked string on a jawari. The output is the force on the bridge.
+// `jawariStringOn` is the same string on a bridge that moves: its second input is the
+// displacement of the bridge, which the end of the string and the jawari follow.
 //
 // #### Usage
 //
 // ```
 // jawariString(M,freq,t60,t60hi,stiff,jawari,curve,thread,place,soft,slow,grab,gain,trig) : _
+// trig,bridge : jawariStringOn(M,freq,t60,t60hi,stiff,jawari,curve,thread,place,soft,slow,grab,gain) : _
 // ```
 //
 // Where:
@@ -103,6 +106,9 @@ with {
 // * `trig`: plucks when it rises above 0
 //-----------------------------------------------------------------------------------------
 jawariString(M,freq,t60,t60hi,stiff,jawari,curve,thread,place,soft,slow,grab,gain,trig) =
+    jawariStringOn(M,freq,t60,t60hi,stiff,jawari,curve,thread,place,soft,slow,grab,gain,trig,0);
+
+jawariStringOn(M,freq,t60,t60hi,stiff,jawari,curve,thread,place,soft,slow,grab,gain,trig,y) =
     (step : par(m, M, touch(m))) ~ (ro.interleave(2,M)) : force
 with {
     MAXDELAY = 8192;                 // 25 Hz at 192 kHz
@@ -111,18 +117,18 @@ with {
     w = 2*ma.PI*freq/ma.SR;
 
     // State: r(1)..r(M) towards the nut, then l(1)..l(M) towards the bridge.
-    // Each wave moves on by one point, the bridge turns l(1) round, and r(M) travels
-    // along the rest of the string and comes back as l(M).
+    // Each wave moves on by one point, the bridge turns l(1) round about its place y, and
+    // r(M) travels along the rest of the string and comes back as l(M).
     step = route(2*M, 2*M,
                  par(i, M-1, (i+1, i+2)), (M, 2*M),
                  (M+1, 1), par(i, M-1, (M+i+2, M+i+1)))
-         : (*(-1), si.bus(2*M-2), string)
+         : (y - _, si.bus(2*M-2), string)
          : ro.interleave(M,2);
-    touch(m) = contact(jawari, jawariProfile(curve, top, (m + 0.5)*2/period));
+    touch(m) = contact(jawari, y + jawariProfile(curve, top, (m + 0.5)*2/period));
     // The thread sits on a point, and not on the first: beside the fixed end the string
     // hardly moves, and nothing would buzz
     top = (max(1, floor(thread*period/2)) + 0.5)*2/period;
-    force = _, _, si.block(2*M-2) : + : *(0.25*period);   // the slope at the fixed end
+    force = _, _, si.block(2*M-2) : + : -(y) : *(0.25*period);   // the slope at the end
 
     // The rest of the string, there and back
     string = de.fdelay4(MAXDELAY, rest) : loss : seq(i, STAGES, allpass)
@@ -198,6 +204,31 @@ with {
     };
 };
 
+//-------------------------------`(tp.)bridge`---------------------------------------------
+// How the bridge gives way under the strings: a few resonances of the top, each a mass on
+// a spring, that turn the force of the strings into a displacement. Partials near them
+// lose energy to the body sooner, and strings that share them pass energy to each other.
+// Made up, like `body`: places from 140 Hz to 1.1 kHz, each with the same mass.
+//
+// #### Usage
+//
+// ```
+// _ : bridge(couple) : _
+// ```
+//
+// Where:
+//
+// * `couple`: how easily it moves. 0 is a bridge that does not move
+//-----------------------------------------------------------------------------------------
+bridge(couple) = _ <: par(i, N, mode(i)) :> *(couple)
+with {
+    N = 6;
+    mode(i) = fi.resonlp(f, 30, (140/f)*(140/f))
+    with {
+        f = ba.take(i+1, (140, 205, 290, 430, 690, 1080));
+    };
+};
+
 //-------------------------------`(tp.)cycle`----------------------------------------------
 // The player: N triggers in turn, one per beat, the first at once.
 //
@@ -234,7 +265,7 @@ with {
 // #### Usage
 //
 // ```
-// tanpura(sa,first,beating,t60,jawari,curve,wood,width,bpm,loose,play) : _,_
+// tanpura(sa,first,beating,t60,jawari,curve,wood,width,couple,bpm,loose,play) : _,_
 // ```
 //
 // Where:
@@ -245,17 +276,20 @@ with {
 // * `t60`: decay in seconds
 // * `jawari`, `curve`: see `jawariString`
 // * `wood`, `width`: see `body`
+// * `couple`: see `bridge`. All four strings stand on it
 // * `bpm`, `loose`, `play`: see `cycle`
 //-----------------------------------------------------------------------------------------
-tanpura(sa,first,beating,t60,jawari,curve,wood,width,bpm,loose,play) =
-    cycle(4,bpm,loose,play) : par(i, 4, voice(ba.take(i+1, ratios), ba.take(i+1, curves)))
-    :> *(0.7) : body(wood,width)
+tanpura(sa,first,beating,t60,jawari,curve,wood,width,couple,bpm,loose,play) =
+    cycle(4,bpm,loose,play) : (strings ~ (si.bus(4) :> bridge(couple))) :> *(0.7) : body(wood,width)
 with {
+    // bridge, trig 1..4 in; force 1..4 out
+    strings = route(5, 8, (1,2), (1,4), (1,6), (1,8), (2,1), (3,3), (4,5), (5,7))
+            : par(i, 4, voice(ba.take(i+1, ratios), ba.take(i+1, curves)));
     ratios = (first, ba.cent2ratio(0 - beating/2), ba.cent2ratio(beating/2), 0.5);
     curves = (curve, curve, curve, 2*curve);     // sharper under low sa, or it fizzes
     // A round finger near the middle: mostly the lowest partials. The bridge makes the rest.
     // Stiffer when lower, which spreads the buzz in time and keeps it from fizzing.
-    voice(ratio,bend) = jawariString(32, f, t60, min(8, 0.9*t60), stiff, jawari, bend, 0.008,
+    voice(ratio,bend) = jawariStringOn(32, f, t60, min(8, 0.9*t60), stiff, jawari, bend, 0.008,
                                      0.45, 4*f, 16, 0.8, 1)
     with {
         f = sa*ratio;

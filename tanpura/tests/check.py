@@ -70,6 +70,9 @@ for rate in rates if part == "drone" else []:
             x = render("tanpura", 15, rate, Play=1, Sa=sa, Jawari=jawari)
             peak = 20 * np.log10(np.abs(x).max())
             check(np.isfinite(x).all() and -20 < peak < 0 and abs(x.mean()) < 1e-3, f"{rate} Hz, sa {sa}, jawari {jawari}: drone peak {peak:.1f} dB")
+        x = render("tanpura", 15, rate, Play=1, Sa=sa, Bridge=1)
+        peak = 20 * np.log10(np.abs(x).max())
+        check(np.isfinite(x).all() and -20 < peak < 0 and abs(x.mean()) < 1e-3, f"{rate} Hz, sa {sa}, bridge 1: drone peak {peak:.1f} dB")
 def bands(rate, sa):
     x = render("tanpura", 18, rate, Play=1, Sa=sa)[4 * rate:, 0]
     P, F = np.abs(np.fft.rfft(x)) ** 2, np.fft.rfftfreq(len(x), 1 / rate)
