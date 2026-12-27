@@ -251,15 +251,19 @@ tanpura(sa,first,beating,t60,jawari,thread,wood,width,couple,bpm,loose,play) =
 with {
     // bridge, trig 1..4 in; force 1..4 out
     strings = route(5, 8, (1,2), (1,4), (1,6), (1,8), (2,1), (3,3), (4,5), (5,7))
-            : par(i, 4, voice(ba.take(i+1, ratios), ba.take(i+1, amounts)));
+            : par(i, 4, voice(ba.take(i+1, ratios), ba.take(i+1, amounts), ba.take(i+1, gauges)));
     ratios = (first, ba.cent2ratio(0 - beating/2), ba.cent2ratio(beating/2), 0.5);
-    amounts = (0.6, 1, 1, 0.6);     // less under pa and low sa, or their buzz keeps growing
+    amounts = (0.6, 1, 1, 0.8);     // less under pa and low sa, or their buzz keeps growing
+    // The low string is a thick one, and stiffer than its pitch alone would make it. Its
+    // high partials are then too far out of tune with the buzz to grow: the buzz of that
+    // string stops near 800 Hz
+    gauges = (1, 1, 1, 1.375);
     // A round finger near the middle: almost only the fundamental. The bridge makes the
     // rest, over the first seconds. Stiffer when lower, which spreads the buzz in time.
-    voice(ratio,amount) = jawariStringOn(f, t60, min(8, 0.9*t60), stiff, amount*jawari, thread,
+    voice(ratio,amount,gauge) = jawariStringOn(f, t60, min(8, 0.9*t60), stiff, amount*jawari, thread,
                                   0.45, 1.2*f, 16, 0.8, 1)
     with {
         f = sa*ratio;
-        stiff = min(0.55, 0.36*sqrt(130.81/f));
+        stiff = min(0.75, gauge*0.36*sqrt(130.81/f));
     };
 };
